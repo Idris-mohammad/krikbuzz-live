@@ -1,16 +1,26 @@
-from fastapi import Depends, FastAPI
+import asyncio
+from contextlib import asynccontextmanager
 
-from app.auth import require_admin, router as auth_router
+from fastapi import FastAPI
 
-app = FastAPI(title="Krikbuzz Live")
+from app import simulator
+from app.auth import router as auth_router
+from app.matches import router as matches_router
+
+
+@asynccontextmanager
+async def lifespan(app):
+    task = asyncio.create_task(simulator.run()) if simulator.ENABLED else None
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="Krikbuzz Live", lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(matches_router)
 
 
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
-
-
-@app.post("/api/matches/{match_id}/simulate")
-def simulate(match_id: str, admin=Depends(require_admin)):
-    return {"message": "Simulator arrives in Step 5"}
