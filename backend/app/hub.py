@@ -24,7 +24,7 @@ class Hub:
                 queue.get_nowait()
                 queue.put_nowait(None)
             else:
-                queue.put_nowait((message["seq"], text))
+                queue.put_nowait((message.get("seq"), text))  # chat has no seq
 
 
 hub = Hub()

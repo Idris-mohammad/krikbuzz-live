@@ -16,7 +16,9 @@ async def fan(log):
         try:
             async with asyncio.timeout(SECONDS):
                 async for raw in ws:
-                    log.append((json.loads(raw)["seq"], time.perf_counter()))
+                    message = json.loads(raw)
+                    if message["type"] == "ball":
+                        log.append((message["seq"], time.perf_counter()))
         except TimeoutError:
             pass
 
@@ -53,7 +55,11 @@ async def main():
     # Reconnect: pretend we missed the last 10 balls.
     since = max(end - 10, 0)
     async with connect(f"{URL}&since={since}", open_timeout=90) as ws:
-        got = [json.loads(await ws.recv())["seq"] for _ in range(10)]
+        got = []
+        while len(got) < 10:
+            message = json.loads(await ws.recv())
+            if message["type"] == "ball":
+                got.append(message["seq"])
     print("replay correct:", got == list(range(since + 1, since + 11)))
 
 

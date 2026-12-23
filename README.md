@@ -13,3 +13,4 @@ Real-time cricket match centre with AI.
 -22 Dec: Used Claude for the cricket rules,tests,simulator and match endpoints.
 - 23 Dec: Used Claude for the WebSocket hub, replay and load test.
 - 23 Dec: Used Claude for predictions, scoring and the leaderboard.
+- 23 Dec: Used Claude for fan chat, rate limiting and AI moderation.

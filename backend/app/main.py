@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from app import simulator
 from app.auth import router as auth_router
+from app.chat import router as chat_router
 from app.live import router as live_router
 from app.matches import router as matches_router
 from app.predictions import router as predictions_router
@@ -20,6 +21,7 @@ async def lifespan(app):
 
 app = FastAPI(title="Krikbuzz Live", lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(chat_router)
 app.include_router(matches_router)
 app.include_router(live_router)
 app.include_router(predictions_router)

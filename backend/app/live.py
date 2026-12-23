@@ -29,7 +29,7 @@ async def live(ws: WebSocket, matchId: str, since: int | None = Query(None, ge=0
                 last = ball["seq"]
         while (item := await queue.get()) is not None:
             seq, text = item
-            if seq > last:  # skip balls already sent in the replay
+            if seq is None or seq > last:  # skip balls already replayed
                 await ws.send_text(text)
         await ws.close(code=1013)
 
