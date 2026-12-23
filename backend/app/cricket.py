@@ -74,3 +74,37 @@ def scorecard(balls):
         "overs": f"{legal // 6}.{legal % 6}",
         "run_rate": round(runs * 6 / legal, 2) if legal else 0.0,
     }
+
+
+BUCKETS = ["0-5", "6-10", "11+"]
+
+
+def bucket_for(runs):
+    return "0-5" if runs <= 5 else "6-10" if runs <= 10 else "11+"
+
+
+def points_for(guess, actual):
+    """10 for the right bucket, 3 for a neighbouring one."""
+    distance = abs(BUCKETS.index(guess) - BUCKETS.index(actual))
+    return {0: 10, 1: 3}.get(distance, 0)
+
+
+def next_over(game, balls, target=None):
+    """The (game, innings, over) fans can still predict.
+
+    balls: the current innings so far. target: set in the second innings.
+    """
+    if not balls:
+        return game, 1, 1
+    last = balls[-1]
+    card = scorecard(balls)
+    innings_done = (
+        card["wickets"] == 10
+        or last["over_no"] == OVERS
+        or (target is not None and card["runs"] >= target)
+    )
+    if not innings_done:
+        return game, last["innings"], last["over_no"] + 1
+    if last["innings"] == 1:
+        return game, 2, 1
+    return game + 1, 1, 1

@@ -3,9 +3,10 @@ import logging
 import os
 import time
 
-from app.cricket import play_match, scorecard
+from app.cricket import ILLEGAL, play_match, scorecard
 from app.db import pool
 from app.hub import hub
+from app.predictions import settle
 
 MATCH_ID = "demo"
 INTERVAL = 2.5    # seconds between balls (the brief allows up to 3)
@@ -58,6 +59,22 @@ def live_message(ball, game_balls):
     return message
 
 
+def finished_over(ball, game_balls):
+    """Runs in this over if this ball ended it, otherwise None."""
+    innings = [b for b in game_balls if b["innings"] == ball["innings"]]
+    over = [b for b in innings if b["over_no"] == ball["over_no"]]
+    six_legal = sum(b["extra_type"] not in ILLEGAL for b in over) == 6
+    card = scorecard(innings)
+    chased = False
+    if ball["innings"] == 2:
+        first = [b for b in game_balls if b["innings"] == 1]
+        chased = card["runs"] > scorecard(first)["runs"]
+    innings_done = card["wickets"] == 10 or chased
+    if six_legal or innings_done:
+        return sum(b["runs_batter"] + b["extras"] for b in over)
+    return None
+
+
 async def run():
     """Plays demo matches forever. Database calls run in threads."""
     while True:
@@ -72,6 +89,11 @@ async def run():
                 await asyncio.to_thread(save, ball)
                 game_balls.append(ball)
                 hub.publish(MATCH_ID, live_message(ball, game_balls))
+                runs = finished_over(ball, game_balls)
+                if runs is not None:
+                    await asyncio.to_thread(
+                        settle, MATCH_ID, game, ball["innings"], ball["over_no"], runs
+                    )
                 seq += 1
                 due = max(due + INTERVAL, time.monotonic())
                 await asyncio.sleep(due - time.monotonic())
