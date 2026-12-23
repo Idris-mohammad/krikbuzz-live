@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import simulator
+from app.ask import router as ask_router
 from app.auth import router as auth_router
 from app.chat import router as chat_router
 from app.live import router as live_router
@@ -20,6 +21,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Krikbuzz Live", lifespan=lifespan)
+app.include_router(ask_router)
 app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(matches_router)

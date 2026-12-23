@@ -3,8 +3,10 @@ import logging
 import os
 import time
 
+from app import commentary
 from app.cricket import ILLEGAL, play_match, scorecard
 from app.db import pool
+from app.facts import template_line
 from app.hub import hub
 from app.predictions import settle
 
@@ -39,10 +41,10 @@ def save(ball):
     with pool.connection() as conn:
         conn.execute(
             "insert into balls (match_id, seq, game, innings, over_no, ball_no, "
-            "batter, bowler, runs_batter, extras, extra_type, is_wicket) "
+            "batter, bowler, runs_batter, extras, extra_type, is_wicket, commentary) "
             "values (%(match_id)s, %(seq)s, %(game)s, %(innings)s, %(over_no)s, "
             "%(ball_no)s, %(batter)s, %(bowler)s, %(runs_batter)s, %(extras)s, "
-            "%(extra_type)s, %(is_wicket)s)",
+            "%(extra_type)s, %(is_wicket)s, %(commentary)s)",
             ball,
         )
 
@@ -55,7 +57,7 @@ def live_message(ball, game_balls):
         score["target"] = scorecard(first)["runs"] + 1
     message = {k: v for k, v in ball.items() if k not in ("over_no", "ball_no")}
     message.update(type="ball", over=ball["over_no"], ball=ball["ball_no"],
-                   commentary=None, score=score)
+                   score=score)
     return message
 
 
@@ -75,6 +77,16 @@ def finished_over(ball, game_balls):
     return None
 
 
+jobs = set()  # keeps background tasks alive until they finish
+
+
+def request_commentary(balls):
+    if hub.rooms.get(MATCH_ID):  # don't spend AI quota when nobody is watching
+        job = asyncio.create_task(commentary.write(MATCH_ID, balls))
+        jobs.add(job)
+        job.add_done_callback(jobs.discard)
+
+
 async def run():
     """Plays demo matches forever. Database calls run in threads."""
     while True:
@@ -84,11 +96,17 @@ async def run():
             restart.clear()
             due = time.monotonic()
             game_balls = []
+            waiting = []  # balls still to get AI commentary
             for ball in play_match():
                 ball.update(match_id=MATCH_ID, seq=seq, game=game)
+                ball["commentary"] = template_line(ball)
                 await asyncio.to_thread(save, ball)
                 game_balls.append(ball)
                 hub.publish(MATCH_ID, live_message(ball, game_balls))
+                waiting.append(ball)
+                if len(waiting) >= commentary.BATCH:
+                    request_commentary(waiting)
+                    waiting = []
                 runs = finished_over(ball, game_balls)
                 if runs is not None:
                     await asyncio.to_thread(
