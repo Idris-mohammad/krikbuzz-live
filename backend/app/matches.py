@@ -41,18 +41,23 @@ def list_matches():
     return {"matches": matches}
 
 
-@router.get("/{match_id}/balls")
-def get_balls(match_id: str, since: int = Query(0, ge=0)):
+def fetch_balls(match_id, since):
     with pool.connection() as conn:
-        if not conn.execute("select 1 from matches where id = %s", (match_id,)).fetchone():
-            raise HTTPException(404, "Match not found")
         rows = conn.execute(
             'select match_id, seq, game, innings, over_no as "over", ball_no as ball, '
             "batter, bowler, runs_batter, extras, extra_type, is_wicket, commentary "
             "from balls where match_id = %s and seq > %s order by seq",
             (match_id, since),
         ).fetchall()
-    return {"balls": [{"type": "ball", **row} for row in rows]}
+    return [{"type": "ball", **row} for row in rows]
+
+
+@router.get("/{match_id}/balls")
+def get_balls(match_id: str, since: int = Query(0, ge=0)):
+    with pool.connection() as conn:
+        if not conn.execute("select 1 from matches where id = %s", (match_id,)).fetchone():
+            raise HTTPException(404, "Match not found")
+    return {"balls": fetch_balls(match_id, since)}
 
 
 @router.post("/{match_id}/simulate")

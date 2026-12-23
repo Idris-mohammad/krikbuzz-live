@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from app import simulator
 from app.auth import router as auth_router
+from app.live import router as live_router
 from app.matches import router as matches_router
 
 
@@ -19,6 +20,7 @@ async def lifespan(app):
 app = FastAPI(title="Krikbuzz Live", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(matches_router)
+app.include_router(live_router)
 
 
 @app.get("/api/health")

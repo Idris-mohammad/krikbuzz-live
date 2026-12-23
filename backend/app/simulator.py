@@ -3,8 +3,9 @@ import logging
 import os
 import time
 
-from app.cricket import play_match
+from app.cricket import play_match, scorecard
 from app.db import pool
+from app.hub import hub
 
 MATCH_ID = "demo"
 INTERVAL = 2.5    # seconds between balls (the brief allows up to 3)
@@ -45,6 +46,18 @@ def save(ball):
         )
 
 
+def live_message(ball, game_balls):
+    """What fans receive: the ball plus the score after it."""
+    score = scorecard([b for b in game_balls if b["innings"] == ball["innings"]])
+    if ball["innings"] == 2:
+        first = [b for b in game_balls if b["innings"] == 1]
+        score["target"] = scorecard(first)["runs"] + 1
+    message = {k: v for k, v in ball.items() if k not in ("over_no", "ball_no")}
+    message.update(type="ball", over=ball["over_no"], ball=ball["ball_no"],
+                   commentary=None, score=score)
+    return message
+
+
 async def run():
     """Plays demo matches forever. Database calls run in threads."""
     while True:
@@ -53,9 +66,12 @@ async def run():
             await asyncio.to_thread(prune, game)
             restart.clear()
             due = time.monotonic()
+            game_balls = []
             for ball in play_match():
                 ball.update(match_id=MATCH_ID, seq=seq, game=game)
                 await asyncio.to_thread(save, ball)
+                game_balls.append(ball)
+                hub.publish(MATCH_ID, live_message(ball, game_balls))
                 seq += 1
                 due = max(due + INTERVAL, time.monotonic())
                 await asyncio.sleep(due - time.monotonic())
