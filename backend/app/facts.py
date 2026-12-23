@@ -31,6 +31,11 @@ WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
 VALUES = dict(zip(WORDS, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 100]))
 
 
+PLACES = re.compile(
+    r"\b(leg.?side|off.?side|mid.?wicket|covers?|long.?on|long.?off|square|third man|"
+    r"fine leg|point|gully|stumps|yorker|bouncer|full.?toss|deep|boundary rope)\b")
+
+
 def is_safe_line(line, ball):
     """Rejects AI lines that mention anything the ball data doesn't support."""
     if not isinstance(line, str) or not 0 < len(line) <= 160:
@@ -48,6 +53,8 @@ def is_safe_line(line, ball):
             r"\b(wicket|bowled him|caught|lbw|stumped|dismissed)\b", text):
         return False
     if ball["runs_batter"] < 4 and re.search(r"\b(boundary|maximum)\b", text):
+        return False
+    if PLACES.search(text):  # the data says nothing about where or how
         return False
     return True
 

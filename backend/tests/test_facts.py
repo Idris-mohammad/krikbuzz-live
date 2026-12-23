@@ -20,6 +20,7 @@ def test_invented_facts_are_rejected():
     assert not is_safe_line("Arjun reaches 50!", ball(4))
     assert not is_safe_line("Kabir watches on.", ball(1))
     assert not is_safe_line("Caught in the deep!", ball(0))
+    assert not is_safe_line("Varun slips one down the leg side.", ball(0))
     assert is_safe_line("Arjun smashes Varun for four!", ball(4))
 
 

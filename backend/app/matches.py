@@ -10,7 +10,7 @@ router = APIRouter(prefix="/api/matches")
 
 def scoreboard(conn, match):
     latest = conn.execute(
-        "select game, innings from balls where match_id = %s "
+        "select seq, game, innings from balls where match_id = %s "
         "order by seq desc limit 1",
         (match["id"],),
     ).fetchone()
@@ -23,6 +23,7 @@ def scoreboard(conn, match):
     innings = latest["innings"]
     card = scorecard([b for b in balls if b["innings"] == innings])
     card.update(
+        last_seq=latest["seq"],
         game=latest["game"],
         innings=innings,
         batting=match["team_a"] if innings == 1 else match["team_b"],

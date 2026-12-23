@@ -15,3 +15,4 @@ Real-time cricket match centre with AI.
 - 23 Dec: Used Claude for predictions, scoring and the leaderboard.
 - 23 Dec: Used Claude for fan chat, rate limiting and AI moderation.
 - 23 Dec: Used Claude for AI commentary and Ask the match.
+- 23 Dec: Used Claude for the frontend and a stricter commentary check.

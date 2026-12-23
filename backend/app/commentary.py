@@ -16,7 +16,8 @@ DAILY_CALLS = 700  # leaves the rest of the free quota for chat and questions
 PROMPT = (
     "You are a cricket commentator. For each ball in the JSON list write one short, "
     "lively line of at most 15 words. Use only that ball's data. Never mention "
-    "scores, totals, overs, other players, shot directions or anything not given. "
+    "scores, totals, overs, other players, delivery types, field positions, shot "
+    "directions or anything not given. "
     'Reply with JSON only: {"<seq>": "<line>"}.'
 )
 

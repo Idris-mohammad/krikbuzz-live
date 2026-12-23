@@ -1,7 +1,9 @@
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app import simulator
 from app.ask import router as ask_router
@@ -32,3 +34,7 @@ app.include_router(predictions_router)
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+# Last, so it never hides an API route.
+app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True))
