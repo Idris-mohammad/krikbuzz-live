@@ -36,6 +36,12 @@ PLACES = re.compile(
     r"fine leg|point|gully|stumps|yorker|bouncer|full.?toss|deep|boundary rope)\b")
 
 
+HISTORY = re.compile(
+    r"\b(again|another|off the mark|back.to.back|consecutive|in a row|first|finally|"
+    r"still|continues?|remains?|once more|maiden|hat.?trick|century|milestone|"
+    r"beats the bat|edges?)\b")
+
+
 def is_safe_line(line, ball):
     """Rejects AI lines that mention anything the ball data doesn't support."""
     if not isinstance(line, str) or not 0 < len(line) <= 160:
@@ -54,7 +60,8 @@ def is_safe_line(line, ball):
         return False
     if ball["runs_batter"] < 4 and re.search(r"\b(boundary|maximum)\b", text):
         return False
-    if PLACES.search(text):  # the data says nothing about where or how
+    # The data says nothing about where, how, or what happened before this ball.
+    if PLACES.search(text) or HISTORY.search(text):
         return False
     return True
 

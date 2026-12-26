@@ -9,6 +9,7 @@ let lastSeq = 0;
 let delay = 1000;        // wait before reconnecting; doubles each failure
 let overKey = "";
 let open = null;         // the over that can still be predicted
+let watchdog;
 const picks = {};        // over -> my guess
 let signingUp = false;
 let session = load();
@@ -98,6 +99,7 @@ function addBall(ball, live) {
   $("feedState").textContent = "";
   showOver();
   if (ball.score) showScore(ball.score, ball.innings);
+  if (ball.score) save(ball);
   if (live && ball.is_wicket) $("announce").textContent = `Wicket! ${ball.batter} is out.`;
   const key = `${ball.game}-${ball.innings}-${ball.over}`;
   if (key !== overKey) {
@@ -106,12 +108,46 @@ function addBall(ball, live) {
   }
 }
 
+// The last scorecard is kept on the phone, so it can be read with no network.
+function save(ball) {
+  try {
+    localStorage.setItem("card", JSON.stringify({ teams, balls: balls.slice(-30), score: ball.score }));
+  } catch {}
+}
+
+function clearFeed() {
+  balls = [];
+  lastSeq = 0;
+  overKey = "";
+  $("feed").replaceChildren();
+}
+
+function showSaved() {
+  let card;
+  try { card = JSON.parse(localStorage.getItem("card")); } catch {}
+  if (!card?.balls.length) return false;
+  clearFeed();
+  teams = card.teams;
+  balls = card.balls;
+  balls.forEach((b) => $("feed").prepend(feedRow(b)));
+  showScore(card.score, balls.at(-1).innings);
+  showOver();
+  $("status").textContent = "Offline";
+  $("feedState").textContent = "You're offline. This is the last scorecard you saw.";
+  return true;
+}
+
+let starting = false;
+
 async function start() {
+  if (starting) return;
+  starting = true;
   $("retry").hidden = true;
   $("feedState").textContent = "Loading balls…";
   try {
     const match = (await api("/api/matches")).matches.find((m) => m.id === MATCH);
     teams = [match.team_a, match.team_b];
+    clearFeed();
     if (match.score) {
       showScore(match.score, match.score.innings);
       const since = Math.max(match.score.last_seq - 30, 0);
@@ -126,8 +162,9 @@ async function start() {
     loadChat();
     refreshPredict();
   } catch (error) {
-    $("feedState").textContent = error.message;
+    if (!showSaved()) $("feedState").textContent = error.message;
     $("retry").hidden = false;
+    starting = false;
   }
 }
 
@@ -135,8 +172,23 @@ function connect() {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   const since = lastSeq ? `&since=${lastSeq}` : "";   // asks for missed balls
   const socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${MATCH}${since}`);
+  const reconnect = () => {
+    socket.onclose = socket.onmessage = null;
+    clearTimeout(watchdog);
+    socket.close();
+    $("status").textContent = "Reconnecting…";
+    setTimeout(connect, delay);
+    delay = Math.min(delay * 2, 10000);
+  };
+  // Balls arrive every few seconds, so silence means the connection is dead.
+  const stayAlive = () => {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(reconnect, 12000);
+  };
+  stayAlive();
   socket.onopen = () => { delay = 1000; $("status").textContent = "● Live"; };
   socket.onmessage = (event) => {
+    stayAlive();
     const m = JSON.parse(event.data);
     if (m.type === "ball") addBall(m, true);
     else if (m.type === "chat") addMessage(m);
@@ -145,11 +197,7 @@ function connect() {
       if (row) row.lastChild.textContent = m.commentary;
     }
   };
-  socket.onclose = () => {
-    $("status").textContent = "Reconnecting…";
-    setTimeout(connect, delay);
-    delay = Math.min(delay * 2, 10000);
-  };
+  socket.onclose = reconnect;
 }
 
 // Predictions
@@ -231,8 +279,12 @@ $("chatForm").onsubmit = async (event) => {
 };
 
 // Ask the match
-$("askForm").onsubmit = async (event) => {
+$("askForm").onsubmit = (event) => {
   event.preventDefault();
+  askMatch();
+};
+
+async function askMatch() {
   if (!session) return $("login").showModal();
   $("answer").textContent = "Checking the scorebook…";
   try {
@@ -240,9 +292,28 @@ $("askForm").onsubmit = async (event) => {
   } catch (error) {
     $("answer").textContent = error.message;
   }
-};
+}
 for (const button of document.querySelectorAll(".suggest button")) {
   button.onclick = () => { $("askText").value = button.textContent; $("askForm").requestSubmit(); };
+}
+
+// Voice questions, where the browser supports speech recognition
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Speech) {
+  $("mic").hidden = false;
+  $("mic").onclick = () => {
+    if (!session) return $("login").showModal();
+    const listener = new Speech();
+    listener.lang = "en-IN";
+    listener.onresult = async (event) => {
+      $("askText").value = event.results[0][0].transcript;
+      await askMatch();
+      window.speechSynthesis?.speak(new SpeechSynthesisUtterance($("answer").textContent));
+    };
+    listener.onerror = () => { $("answer").textContent = "I couldn't hear that. Try again or type it."; };
+    listener.start();
+    $("answer").textContent = "Listening…";
+  };
 }
 
 // Login
@@ -297,6 +368,9 @@ for (const button of document.querySelectorAll("[data-bucket]")) {
   button.onclick = () => predict(button.dataset.bucket);
 }
 $("retry").onclick = start;
+
+window.addEventListener("online", () => { if (!$("retry").hidden) start(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 
 store(session);
 start();
