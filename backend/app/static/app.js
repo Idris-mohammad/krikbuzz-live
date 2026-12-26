@@ -160,6 +160,7 @@ async function start() {
     }
     connect();
     loadChat();
+    loadSummaries();
     refreshPredict();
   } catch (error) {
     if (!showSaved()) $("feedState").textContent = error.message;
@@ -192,12 +193,30 @@ function connect() {
     const m = JSON.parse(event.data);
     if (m.type === "ball") addBall(m, true);
     else if (m.type === "chat") addMessage(m);
+    else if (m.type === "summary") loadSummaries();
     else if (m.type === "commentary") {
       const row = $("feed").querySelector(`[data-seq="${m.ball_seq}"]`);
       if (row) row.lastChild.textContent = m.commentary;
     }
   };
   socket.onclose = reconnect;
+}
+
+// Innings summaries
+async function loadSummaries() {
+  try {
+    const rows = (await api(`${API}/summary`)).summaries;
+    $("summaries").replaceChildren(...rows.map((s, i) => {
+      const card = element("details", "", "summary");
+      card.open = i === 0;                      // newest one is expanded
+      const list = document.createElement("ul");
+      list.append(...s.highlights.map((h) => element("li", h)));
+      card.append(element("summary", `${s.team} innings summary`), element("p", s.headline));
+      if (s.story) card.append(element("p", s.story, "muted"));
+      card.append(list);
+      return card;
+    }));
+  } catch {}                                    // the live feed matters more
 }
 
 // Predictions
@@ -310,7 +329,16 @@ if (Speech) {
       await askMatch();
       window.speechSynthesis?.speak(new SpeechSynthesisUtterance($("answer").textContent));
     };
-    listener.onerror = () => { $("answer").textContent = "I couldn't hear that. Try again or type it."; };
+    listener.onerror = (event) => {
+      const reasons = {
+        "not-allowed": "The microphone is blocked. Allow it for this site in your browser settings.",
+        "service-not-allowed": "Voice input is turned off on this device. Please type your question.",
+        "audio-capture": "No microphone was found.",
+        "no-speech": "I didn't hear anything. Tap the mic and speak straight away.",
+        network: "Voice input needs a network connection.",
+      };
+      $("answer").textContent = reasons[event.error] || `Voice input failed (${event.error}). Please type it.`;
+    };
     listener.start();
     $("answer").textContent = "Listening…";
   };

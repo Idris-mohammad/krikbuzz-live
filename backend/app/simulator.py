@@ -3,7 +3,8 @@ import logging
 import os
 import time
 
-from app import commentary
+from app import commentary, summary
+from app.highlights import innings_done
 from app.cricket import ILLEGAL, play_match, scorecard
 from app.db import pool
 from app.facts import template_line
@@ -80,11 +81,24 @@ def finished_over(ball, game_balls):
 jobs = set()  # keeps background tasks alive until they finish
 
 
+def in_background(work):
+    job = asyncio.create_task(work)
+    jobs.add(job)
+    job.add_done_callback(jobs.discard)
+
+
 def request_commentary(balls):
     if hub.rooms.get(MATCH_ID):  # don't spend AI quota when nobody is watching
-        job = asyncio.create_task(commentary.write(MATCH_ID, balls))
-        jobs.add(job)
-        job.add_done_callback(jobs.discard)
+        in_background(commentary.write(MATCH_ID, balls))
+
+
+def innings_over(ball, game_balls):
+    innings = [b for b in game_balls if b["innings"] == ball["innings"]]
+    target = None
+    if ball["innings"] == 2:
+        first = [b for b in game_balls if b["innings"] == 1]
+        target = scorecard(first)["runs"] + 1
+    return innings_done(innings, target)
 
 
 async def run():
@@ -112,6 +126,8 @@ async def run():
                     await asyncio.to_thread(
                         settle, MATCH_ID, game, ball["innings"], ball["over_no"], runs
                     )
+                    if innings_over(ball, game_balls):
+                        in_background(summary.write(MATCH_ID, game, ball["innings"]))
                 seq += 1
                 due = max(due + INTERVAL, time.monotonic())
                 await asyncio.sleep(due - time.monotonic())

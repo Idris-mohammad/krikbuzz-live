@@ -12,6 +12,7 @@ from app.chat import router as chat_router
 from app.live import router as live_router
 from app.matches import router as matches_router
 from app.predictions import router as predictions_router
+from app.summary import router as summary_router
 
 
 @asynccontextmanager
@@ -29,6 +30,7 @@ app.include_router(chat_router)
 app.include_router(matches_router)
 app.include_router(live_router)
 app.include_router(predictions_router)
+app.include_router(summary_router)
 
 
 @app.get("/api/health")
