@@ -211,7 +211,8 @@ async function loadSummaries() {
       card.open = i === 0;                      // newest one is expanded
       const list = document.createElement("ul");
       list.append(...s.highlights.map((h) => element("li", h)));
-      card.append(element("summary", `${s.team} innings summary`), element("p", s.headline));
+      const earlier = s.game < balls.at(-1)?.game ? " (previous match)" : "";
+      card.append(element("summary", `${s.team} innings summary${earlier}`), element("p", s.headline));
       if (s.story) card.append(element("p", s.story, "muted"));
       card.append(list);
       return card;

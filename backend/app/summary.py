@@ -65,7 +65,9 @@ async def write(match_id, game, innings):
         for group, first in finished(balls):
             if (group[0]["game"], group[0]["innings"]) != (game, innings):
                 continue
-            facts = highlights(group)
+            # Only the batter and bowler: the AI once read the expensive over
+            # backwards, so it is no longer told about it.
+            facts = highlights(group)[:2]
             data = {"team": teams[innings - 1], "facts": facts}
             story = await ask_llm(PROMPT, json.dumps(data), timeout=8)
             if is_safe_story(story, facts):

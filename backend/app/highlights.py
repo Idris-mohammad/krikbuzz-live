@@ -60,6 +60,11 @@ def headline(balls, teams, first=None):
     return f"{text} The match is tied."
 
 
+ORDINALS = re.compile(
+    r"\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|"
+    r"twelfth|\w+teenth|twentieth|dozen|half.?century|century)\b")
+
+
 def is_safe_story(story, facts):
     """Rejects a sentence with numbers, results, places or unmentioned players."""
     if not isinstance(story, str) or not 0 < len(story) <= 220:
@@ -69,7 +74,7 @@ def is_safe_story(story, facts):
         return False
     if re.search(r"\b(won|wins?|lost|loses?|beat|victory|defeat)\b", text):
         return False
-    if PLACES.search(text):
+    if PLACES.search(text) or ORDINALS.search(text):
         return False
     said = " ".join(facts)
     return not any(re.search(rf"\b{n}\b", story) and not re.search(rf"\b{n}\b", said)

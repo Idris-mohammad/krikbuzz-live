@@ -37,3 +37,4 @@ def test_unsupported_stories_are_rejected():
     assert not is_safe_story("Arjun hit fifty.", facts)
     assert not is_safe_story("Arjun led his side to victory.", facts)
     assert not is_safe_story("Kabir was brilliant.", facts)
+    assert not is_safe_story("Arjun made the sixth over count.", facts)
